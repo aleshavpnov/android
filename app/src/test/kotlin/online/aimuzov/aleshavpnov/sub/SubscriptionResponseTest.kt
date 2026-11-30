@@ -1,5 +1,7 @@
 package online.aimuzov.aleshavpnov.sub
 
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,6 +34,28 @@ class SubscriptionResponseTest {
 		val r = SubscriptionResponse.classify(body, emptyMap())
 		assertTrue(r is SubscriptionResponse.Profiles)
 		assertEquals(1, (r as SubscriptionResponse.Profiles).profiles.size)
+	}
+
+	@Test
+	fun `a standalone WireGuard profile cannot open a tunnel`() {
+		val body = """[{"outbounds":[{"protocol":"wireguard"}]}]"""
+		val response = SubscriptionResponse.classify(body, emptyMap())
+		assertTrue(response is SubscriptionResponse.Stub)
+	}
+
+	@Test
+	fun `supported profiles remain usable when the subscription mixes protocol families`() {
+		val body =
+			"""
+			[
+			  {"remarks":"Mixed","outbounds":[{"protocol":"vless"},{"protocol":"wireguard"}]},
+			  {"remarks":"AmneziaWG","outbounds":[{"protocol":"amneziawg"}]},
+			  {"remarks":"WireGuard inbound","inbounds":[{"protocol":"wireguard"}],"outbounds":[{"protocol":"vless"}]},
+			  {"remarks":"VLESS","outbounds":[{"protocol":"vless"},{"protocol":"freedom"}]}
+			]
+			""".trimIndent()
+		val response = SubscriptionResponse.classify(body, emptyMap()) as SubscriptionResponse.Profiles
+		assertEquals("VLESS", response.profiles.single().jsonObject["remarks"]?.jsonPrimitive?.content)
 	}
 
 	@Test
